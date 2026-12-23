@@ -10,7 +10,7 @@ import threading
 from datetime import datetime, timedelta
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DB_PATH = os.path.join(BASE_DIR, "civicai.db")
+DB_PATH = os.path.join(os.getenv("CIVICAI_DATA_DIR") or BASE_DIR, "civicai.db")
 _lock = threading.RLock()
 
 SCHEMA = """
@@ -31,9 +31,6 @@ CREATE TABLE IF NOT EXISTS complaints (
     description TEXT NOT NULL,
     language TEXT,
     location TEXT,
-    lat REAL,
-    lng REAL,
-    loc_source TEXT,
     duration_hours INTEGER,
     category TEXT,
     subtype TEXT,
@@ -91,53 +88,40 @@ CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
 """
 
 
-def connect():
-    conn = sqlite3.connect(DB_PATH, check_same_thread=False, timeout=15)
-    conn.row_factory = sqlite3.Row
-    return conn
-
-
-_conn = None
-
-
-def get_conn():
-    global _conn
-    if _conn is None:
-        _conn = connect()
-        _conn.executescript(SCHEMA)
-        _conn.commit()
-    return _conn
-
+# Django manages database connections and transactions. Existing SQL services use
+# a parameterized compatibility layer while new services use the ORM.
+from django.db import connection, transaction
 
 def query(sql, params=(), one=False):
-    with _lock:
-        cur = get_conn().execute(sql, params)
-        rows = [dict(r) for r in cur.fetchall()]
+    with connection.cursor() as cur:
+        cur.execute(sql.replace("?", "%s"), params)
+        keys = [col[0] for col in cur.description]
+        rows = [dict(zip(keys, row)) for row in cur.fetchall()]
     return (rows[0] if rows else None) if one else rows
 
-
 def execute(sql, params=()):
-    with _lock:
-        conn = get_conn()
-        cur = conn.execute(sql, params)
-        conn.commit()
-        return cur.lastrowid
-
+    sql = sql.replace("?", "%s")
+    returning = connection.vendor == "postgresql" and sql.lstrip().upper().startswith("INSERT INTO USERS")
+    if returning:
+        sql += " RETURNING id"
+    with connection.cursor() as cur:
+        cur.execute(sql, params)
+        return cur.fetchone()[0] if returning else cur.lastrowid if connection.vendor == "sqlite" else None
 
 # ----------------------------------------------------------- simulated clock
 # The "Time Machine" lets a teacher/examiner jump forward in time during the demo
 # to watch reminders and escalations happen without waiting for days.
 def get_offset_hours() -> float:
     row = query("SELECT value FROM settings WHERE key='time_offset'", one=True)
-    return float(row["value"]) if row else 0.0
+    return float(row["value"]) if row and os.getenv("DEMO_MODE", "false").lower()=="true" else 0.0
 
 
 def add_offset_hours(h: float):
-    execute("INSERT OR REPLACE INTO settings(key,value) VALUES('time_offset', ?)", (str(get_offset_hours() + h),))
+    execute("INSERT INTO settings(key,value) VALUES('time_offset', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (str(get_offset_hours() + h),))
 
 
 def now() -> datetime:
-    return datetime.now().replace(microsecond=0) + timedelta(hours=get_offset_hours())
+    return datetime.utcnow().replace(microsecond=0) + timedelta(hours=get_offset_hours())
 
 
 def ts(dt: datetime) -> str:
@@ -161,11 +145,12 @@ def log(complaint_id, actor, action, status=None, note=None, when=None):
 def notify(target, complaint_id, title, message, user_id=None, channels=("app",), when=None):
     """Store notification. SMS / e-mail are simulated (printed to console) - plug in Twilio / SMTP later."""
     for ch in channels:
+        if ch == "sms": continue
         execute("INSERT INTO notifications(user_id,target,complaint_id,channel,title,message,time) VALUES(?,?,?,?,?,?,?)",
                 (user_id, target, complaint_id, ch, title, message, when or now_s()))
         if ch in ("sms", "email") and not when:
             try:
-                print(f"   [{ch.upper()} -> {target}] {title}: {message}")
+                pass  # Simulated channel; never log private complaint content
             except Exception:
                 pass
 

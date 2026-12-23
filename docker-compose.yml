@@ -1,0 +1,42 @@
+services:
+  web:
+    build: .
+    environment: &app_env
+      DJANGO_DEBUG: '1'
+      CIVICAI_DATA_DIR: /data
+      DATABASE_URL: postgresql://civicai:${POSTGRES_PASSWORD:-local-only}@db:5432/civicai
+    ports:
+      - '127.0.0.1:8000:8000'
+    volumes:
+      - records:/data
+    depends_on:
+      db:
+        condition: service_healthy
+  worker:
+    build: .
+    entrypoint: ["python", "manage.py", "run_worker"]
+    command: []
+    healthcheck:
+      disable: true
+    environment: *app_env
+    volumes:
+      - records:/data
+    depends_on:
+      web:
+        condition: service_healthy
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: civicai
+      POSTGRES_USER: civicai
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-only}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U civicai -d civicai"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+volumes:
+  records:
+  postgres_data:

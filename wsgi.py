@@ -1,12 +1,4 @@
-
-import threading
-
-from app import app, monitor_loop
-from core.seed import seed
-
-seed()
-
-threading.Thread(
-    target=monitor_loop,
-    daemon=True
-).start()
+import os
+os.environ.setdefault('DJANGO_SETTINGS_MODULE','settings')
+from django.core.wsgi import get_wsgi_application
+application=get_wsgi_application()

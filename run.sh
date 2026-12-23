@@ -1,7 +1,7 @@
-#!/bin/bash
-# CivicAI - one-command start for Mac / Linux
+#!/bin/sh
+set -e
 cd "$(dirname "$0")"
-echo "[1/2] Installing required libraries (first time only)..."
-python3 -m pip install -q -r requirements.txt 2>/dev/null || python3 -m pip install -q --break-system-packages -r requirements.txt
-echo "[2/2] Starting CivicAI..."
-python3 app.py
+python -m pip install -r requirements.txt
+python manage.py migrate
+python manage.py createcachetable
+python manage.py runserver 127.0.0.1:8000

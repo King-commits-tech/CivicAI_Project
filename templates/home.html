@@ -10,7 +10,7 @@
         CivicAI understands it, finds the right department, gives you a tracking ID, sets a deadline — and
         <b>escalates automatically</b> if nobody acts.</p>
       <div class="cta">
-        <a class="btn lg" href="{{ '/chat' if me and me.role=='citizen' else '/admin' if me else '/login' }}">💬 Register a Complaint</a>
+        <a class="btn lg" href="{{ '/wizard' if me and me.role=='citizen' else '/admin' if me else '/login' }}">💬 शिकायत दर्ज करें / File complaint</a>
         <a class="btn lg ghost" href="/login">🛡️ Officer / Admin Login</a>
       </div>
       <form class="track-box" action="/track">
@@ -23,11 +23,11 @@
       </div>
     </div>
     <div class="demo-phone">
-      <div class="muted small" style="font-weight:700">CivicAI Assistant <span class="online"></span>online</div>
+      <div class="muted small" style="font-weight:700">CivicAI Assistant · illustrative demo</div>
       <div class="b u">Vijay Nagar me 3 din se pani nahi aa raha 😡</div>
       <div class="b a">Samajh gaya ✅ Ye <b>Water Supply</b> ki problem hai (<b>Long-term Supply Failure</b>).<br>ℹ️ 2 aur logon ne yahi report kiya hai — priority badh gayi.</div>
       <div class="b a" style="background:#eef0ff">🧠 Severity <b>51/100 → High</b><br>🏢 Water Supply Department<br>⏱️ Deadline: 18 hours</div>
-      <div class="b a">🎉 ID: <b style="color:var(--brand)">CIV-2609-WTR-4821</b> — SMS bhej diya gaya.</div>
+      <div class="b a">🎉 ID: <b style="color:var(--brand)">CIV-2609-WTR-4821</b> — Example acknowledgement.</div>
     </div>
   </div>
 </section>
@@ -37,7 +37,7 @@
     <div class="stat"><div class="n">{{ stats.n or 0 }}</div><div class="l">Complaints handled</div></div>
     <div class="stat"><div class="n">{{ stats.r or 0 }}</div><div class="l">Resolved</div></div>
     <div class="stat"><div class="n">3</div><div class="l">Languages understood</div></div>
-    <div class="stat"><div class="n">7</div><div class="l">Departments auto-routed</div></div>
+    <div class="stat"><div class="n">8</div><div class="l">Routing categories</div></div>
   </div>
 
   <h2 class="section-title">How it works</h2>
@@ -55,7 +55,7 @@
     <div class="feature"><div class="ic">🗣️</div><h3>Multilingual chatbot + voice</h3><p>Understands English, Hindi (देवनागरी) and Hinglish. Replies in the same language and can read replies aloud.</p></div>
     <div class="feature"><div class="ic">🧠</div><h3>Explainable AI brain</h3><p>A live panel shows exactly why the AI chose a department — top keywords, confidence and the severity breakdown.</p></div>
     <div class="feature"><div class="ic">🔗</div><h3>Duplicate & repeat detection</h3><p>Similar complaints from the same area are linked and boost priority. A problem that returns after "resolved" is flagged.</p></div>
-    <div class="feature"><div class="ic">🚨</div><h3>Multi-level escalation</h3><p>Main Office → citizen confirmation → CM Helpdesk with an auto-generated accountability report.</p></div>
+    <div class="feature"><div class="ic">🚨</div><h3>Multi-level escalation</h3><p>Main Office → citizen confirmation →  internal higher-authority review with an auto-generated accountability report.</p></div>
     <div class="feature"><div class="ic">📈</div><h3>Predictive hotspots</h3><p>Repeated issues at one place trigger early warnings — e.g. "possible pipeline failure in Vijay Nagar".</p></div>
     <div class="feature"><div class="ic">🏅</div><h3>Department scorecards</h3><p>Every department gets a performance grade from resolution time, escalations, reopen rate and ratings.</p></div>
   </div>

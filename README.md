@@ -1,134 +1,37 @@
-# 🏛️ CivicAI: AI-Driven Complaint Management System
+# CivicAI V4 — Django production candidate (verification pending)
+Speak or type a civic problem in Hindi, English or Hinglish. CivicAI suggests a department and priority, records a tracking ID, and monitors example deadlines. Student project only; not an official government service.
 
-**B.Tech (Advance CSE) Micro Project, SAGE University, Indore**
-Student: **Gulshan Jhala (25ADV8CSE0010)** · Guides: **Dr. Ati Jain, Prof. Vaishali Bajpai**
+## Quick start (Windows, Python 3.11 or 3.12)
+Extract this ZIP and open its `CivicAI` folder in VS Code. In PowerShell:
 
-Citizens type or **speak** their problem in **English, Hindi or Hinglish**.
-The AI works out the problem, sends it to the right department, gives the citizen a tracking ID and sets a deadline.
-If nobody acts in time, it **escalates the complaint on its own**, up to the CM Helpdesk.
-
----
-
-## ▶️ How to run (one click)
-
-### Windows
-1. Install **Python 3.10 or newer** from https://www.python.org/downloads/
-   → during installation **tick ✅ "Add Python to PATH"**.
-2. Unzip this folder.
-3. **Double-click `RUN_PROJECT.bat`**.
-4. The first run installs 2 libraries (about 1 minute, needs internet). After that the browser opens at **http://127.0.0.1:5000**.
-
-### Mac / Linux
-```bash
-./run.sh
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe manage.py migrate
+.\.venv\Scripts\python.exe manage.py check
+.\.venv\Scripts\python.exe manage.py test operations
+.\.venv\Scripts\python.exe manage.py runserver 127.0.0.1:8000
 ```
+Open http://127.0.0.1:8000. New registrations require email verification. Existing local accounts are preserved. For demo only, before migrating a fresh empty database, set `$env:DEMO_MODE='true'`; after migrating run `python manage.py seed_demo`. Never expose seeded credentials publicly. For local email testing use `$env:EMAIL_BACKEND='django.core.mail.backends.console.EmailBackend'` **only on a private development machine**; this prints OTPs in the local console. Otherwise configure real SMTP before using staff MFA, citizen OTP or password recovery. Default development locmem email is suitable for automated tests only.
 
-### Manual (any OS / VS Code / PyCharm)
-```bash
-pip install -r requirements.txt
-python app.py
-```
+In a second terminal, with the same environment and virtualenv, run `python manage.py run_worker` for deadlines and email queue. Run only one worker. Staff creation: `python manage.py create_staff admin@example.com --name Administrator` (interactive password); for non-demo staff login, configure SMTP. Set `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend` as environment variables. `.env.example` is a reference, not automatically loaded.
 
-Press **CTRL + C** in the black window to stop the app.
+## Docker / PostgreSQL
+`docker compose up --build` starts a local PostgreSQL + Django + worker configuration. This is not HTTPS production. Production should use a persistent PostgreSQL instance and private media storage. Set `DATABASE_URL`, `SECRET_KEY`, `DJANGO_DEBUG=0`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, SMTP credentials; `TRUST_PROXY=1` only behind a trusted proxy. See `docs/DEPLOYMENT.md`.
 
----
+## Legacy data
+Keep a separate backup of `civicai.db`. In a new empty Django database, run `python manage.py migrate`, then `python manage.py import_legacy /path/to/civicai.db`. This attempts to preserve original IDs and fields without changing the source. Legacy password hashes unsupported by Django require email password recovery. Verify counts and records before switching. Do not run on a nonempty target.
 
-## 🔑 Demo logins (also shown on the login page, click to fill)
+## Optional features
+- `/wizard`: photos, GPS, map pin and typed address; Leaflet CDN and OSM tiles require network. Browser voice and GPS need supported browsers/HTTPS or localhost.
+- `/staff/map`: scoped complaint map; `/receipt/<id>.pdf`: downloadable private PDF receipt; existing HTML report supports print.
+- Offline draft: local text/area storage with explicit review on reconnection (not full background sync; no photo caching).
+- Telegram: set `TELEGRAM_BOT_TOKEN`, `PUBLIC_BASE_URL` and run `python manage.py telegram_bot`. Advisory categorization and website handoff only, not external complaint tracking or submission.
+- `/api/v1/token`, `/api/v1/token/refresh`, `/api/v1/token/revoke`: token exchange from verified session, rotation, and revoke; session-specific draft/chat/submit remain session-only.
+- Existing scorecards and hotspot rules are retained; they are heuristic, not verified predictions. All service deadlines and officer names are illustrative.
 
-| Role | E-mail | Password |
-|---|---|---|
-| 👤 Citizen | `citizen@demo.com` | `demo123` |
-| 🛡️ Admin (Main Office + CM Helpdesk) | `admin@civicai.gov` | `admin123` |
-| 🏢 Water officer | `water@civicai.gov` | `officer123` |
-| 🏢 Electricity officer | `electricity@civicai.gov` | `officer123` |
-| 🏢 Others | `roads@` `sanitation@` `drainage@` `safety@` `health@` civicai.gov | `officer123` |
+## Architecture
+Browser HTML/CSS/JS → Django routes/session/CSRF → AI + complaint services → Django-managed SQLite/PostgreSQL tables; worker → reminders/escalations/email. Existing business queries use parameterized Django connection SQL while new features use ORM. No Flask runtime dependency.
 
-You can also register a new citizen account.
-
----
-
-## 🎤 5-minute demo script for your viva / presentation
-
-1. **Home page**: explain the problem (long forms, language barrier, manual routing).
-2. **Login as citizen**, then open **New Complaint**.
-3. Type or speak (🎤, works in Chrome/Edge): `Transformer is sparking near the school in Palasia since last night!`
-   - Watch the **🧠 AI Brain** panel on the right: language, category %, the keywords that decided it, the severity score with 5 factors, the department and the deadline.
-   - Press **Submit** to get a unique ID like `CIV-2609-ELE-4821`, plus an SMS/e-mail notification (simulated).
-4. Try Hindi: `सड़क पर बड़े गड्ढे हैं राजवाड़ा के पास`. The bot replies in Hindi.
-5. Try something with a missing place: `kachra nahi uthaya`. The bot **asks for the location**, just like in your DFD.
-6. Open **Track** to see the status stepper, live countdown, escalation ladder and full audit trail.
-7. **Logout, then login as the electricity officer**. Open the complaint, set it to **Resolved** and add a remark.
-8. **Login as citizen again** and open the complaint. Give **2 stars** with the feedback `abhi bhi chingari nikal rahi hai`.
-   → The **AI reopens the complaint** with higher priority (fake-fix detection).
-9. **Login as admin** and use the **⏳ Time Machine** (`+6 h`, `+1 day`). You can watch reminders go out, then the extension, then Level 1, Level 2 and Level 3 escalation.
-10. Open an escalated complaint and click **📑 Accountability Report** (printable, can be saved as PDF).
-11. Show the **Analytics**, **Department Performance** (AI grade A to E), **Predictive Hotspots** and **AI Model** (accuracy) tabs.
-
-To start again with fresh sample data, double-click **`RESET_DEMO_DATA.bat`** (or delete `civicai.db`).
-
----
-
-## ✨ Features (mapped to the synopsis)
-
-| Synopsis requirement | Where it is in the project |
-|---|---|
-| User registration, login, password reset | `/register`, `/login`, `/forgot` (passwords stored as secure hashes) |
-| Text + voice complaint (multilingual) | Chatbot + 🎤 Web Speech API (English / हिंदी), replies can be read aloud 🔊 |
-| AI classification (NLP / ML) | `ai/engine.py`: TF-IDF + Logistic Regression (scikit-learn) + keyword lexicon (hybrid) |
-| Sub-type detection | e.g. Water → Leakage / Contamination / Supply interruption / Long-term failure |
-| Severity prediction 0 to 100 | keywords + sentiment + repeats in same area + duration + service criticality |
-| Unique complaint ID | `CIV-YYMM-DEPT-NNNN` |
-| Automatic department routing | 7 departments, configurable in `ai/training_data.py` |
-| Status tracking | Submitted → Assigned → Under Review → Action Initiated → Resolved → Closed |
-| Deadlines + 3 reminders + extension | `core/services.py → run_escalation()` (runs every 15 s in the background) |
-| Multi-level escalation | L1 Main Office → L2 Citizen confirmation → L3 CM Helpdesk report |
-| Duplicate / repeat detection | Cosine similarity + same location; "re-appeared after resolved" flag |
-| AI feedback verification + reopen | `evaluate_feedback()` reads the rating and text (Hindi/Hinglish too) |
-| Admin / department dashboard | `/admin`: filter, update status, remarks, contractor |
-| Notifications (App / SMS / e-mail) | 🔔 bell in the app; SMS/e-mail are simulated (printed in the console) |
-| Analytics & reports | charts, department performance score, satisfaction rate |
-| Predictive governance | hotspot alerts, e.g. "possible pipeline failure in Vijay Nagar" |
-| Audit trail | every action is saved with a timestamp (`history` table) |
-| Responsive design | works on mobile, tablet and desktop |
-
----
-
-## 🗂️ Project structure
-
-```
-CivicAI/
-├── app.py                 ← Flask web server + REST APIs (start here)
-├── ai/
-│   ├── training_data.py   ← training sentences (EN/HI/Hinglish) + department config
-│   └── engine.py          ← all AI: language, classifier, sub-type, location,
-│                             duration, sentiment, severity, similarity, feedback
-├── core/
-│   ├── db.py              ← SQLite database, simulated clock, audit log, notifications
-│   ├── services.py        ← complaint creation, escalation engine, analytics
-│   ├── chatbot.py         ← conversation flow (asks for missing info)
-│   └── seed.py            ← demo accounts + 38 sample complaints
-├── templates/             ← HTML pages (Jinja2)
-├── static/                ← CSS + JavaScript (chat, voice, dashboard charts)
-├── requirements.txt
-├── RUN_PROJECT.bat        ← one-click start (Windows)
-├── run.sh                 ← one-command start (Mac/Linux)
-└── RESET_DEMO_DATA.bat
-```
-
-**Tech used:** HTML5, CSS3, JavaScript (frontend) · Python + Flask, REST APIs (backend) · scikit-learn (AI/NLP) · SQLite database · session-based login.
-
-> **Note on the database:** the synopsis mentions MySQL. The project uses **SQLite** so that it runs with one click and needs no database server. The tables are standard SQL, so moving to MySQL later only means changing `core/db.py`.
-
-> **Note on SMS / e-mail:** real SMS needs a paid gateway (e.g. Twilio), so the notifications are simulated. They appear in the 🔔 panel and are printed in the console. Add the gateway in `db.notify()`.
-
----
-
-## ❓ Common problems
-
-| Problem | Fix |
-|---|---|
-| `python is not recognized` | Re-install Python and tick **Add Python to PATH** |
-| Voice button does nothing | Use **Google Chrome or Microsoft Edge** and allow microphone access |
-| Port 5000 is busy | Close the other app, or run `set PORT=5050` then `python app.py` |
-| Want fresh data | Run `RESET_DEMO_DATA.bat` |
-# CivicAI_Project
+## Release status
+Read `MIGRATION_PROGRESS.md` and `docs/FINAL_STATUS.md`. Django dependency installation was blocked in the editing environment; Django checks, database migrations, browser tests, Docker and live deployment have not run successfully here. Do not deploy publicly with personal data before runtime/security verification.

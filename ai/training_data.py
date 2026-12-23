@@ -332,6 +332,7 @@ CATEGORIES = {
 
 # Department that handles each category (configurable - see synopsis "Multi-Portal Adaptability")
 DEPARTMENTS = {
+    "Other / Review": {"name": "Main Office Triage", "code": "OTH", "officer": "Triage team", "base_hours": 48, "criticality": 5},
     "Water Supply": {"name": "Water Supply Department (Jal Vibhag)", "code": "WTR", "officer": "Er. R. K. Sharma", "base_hours": 36, "criticality": 15},
     "Electricity": {"name": "Electricity Distribution Board", "code": "ELE", "officer": "Er. Sunita Verma", "base_hours": 12, "criticality": 16},
     "Roads & Infrastructure": {"name": "Public Works Department (PWD)", "code": "RD", "officer": "Er. Amit Patel", "base_hours": 120, "criticality": 9},

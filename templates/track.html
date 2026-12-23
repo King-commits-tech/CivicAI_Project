@@ -1,109 +1,17 @@
 {% extends "base.html" %}
-{% block title %}Live Grievance Tracker | CivicAI{% endblock %}
+{% block title %}Track Complaint{% endblock %}
 {% block body %}
-<!-- Embedded UI Framework for Premium Tracking Layouts & Accessibility -->
-<style>
-  :root {
-    --brand-dark: #122c34;
-    --brand-light: #224854;
-    --accent-green: #00e676;
-    --accent-blue: #1565c0;
-    --card-shadow: 0 12px 30px rgba(0,0,0,0.04);
-  }
-
-  .track-container {
-    max-width: 900px;
-    margin: 40px auto;
-    padding: 0 20px;
-    font-family: 'Segoe UI', system-ui, sans-serif;
-  }
-  
-  .search-header-card {
-    background: white;
-    border-radius: 20px;
-    padding: 30px;
-    box-shadow: var(--card-shadow);
-    text-align: center;
-    margin-bottom: 30px;
-    border: 1px solid rgba(0,0,0,0.06);
-  }
-  .search-header-card h2 { margin: 0 0 12px 0; color: var(--brand-dark); font-weight: 800; }
-  
-  .track-box input {
-    flex: 1; padding: 16px 20px; border: 2px solid #e2e8f0; border-radius: 12px;
-    font-size: 16px; outline: none; transition: border-color 0.2s;
-  }
-  .track-box input:focus { border-color: var(--brand-light); }
-  .track-box button {
-    background: var(--brand-dark); color: white; padding: 0 28px; border: none;
-    border-radius: 12px; font-weight: bold; cursor: pointer; font-size: 16px;
-  }
-  
-  /* Giant Premium Stepper Architecture */
-  .stepper-panel {
-    background: white; border-radius: 24px; padding: 35px;
-    box-shadow: var(--card-shadow); border: 1px solid rgba(0,0,0,0.05); margin-bottom: 24px;
-  }
-  .stepper-flex {
-    display: flex; justify-content: space-between; align-items: flex-start;
-    position: relative; margin-top: 24px; flex-wrap: wrap; gap: 20px;
-  }
-  
-  .step-node {
-    display: flex; flex-direction: column; align-items: center; flex: 1;
-    min-width: 110px; text-align: center; position: relative; z-index: 2;
-  }
-  .step-circle {
-    width: 55px; height: 50px; border-radius: 50%; background: #f1f3f9;
-    color: #a0aec0; display: flex; align-items: center; justify-content: center;
-    font-size: 1.4rem; font-weight: bold; border: 3px solid #f1f3f9; transition: all 0.3s;
-  }
-  .step-label { font-size: 13px; font-weight: 700; color: #718096; margin-top: 8px; }
-  
-  /* Dynamic Active States Engine */
-  .step-node.done .step-circle { background: #e8f5e9; color: #2e7d32; border-color: #2e7d32; }
-  .step-node.done .step-label { color: #2e7d32; }
-  .step-node.now .step-circle { background: #e3f2fd; color: #1565c0; border-color: #1565c0; animation: pulseGlow 1.5s infinite; }
-  .step-node.now .step-label { color: #1565c0; }
-  
-  /* Modern Responsive Info Blocks */
-  .info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 24px; margin-top: 24px; }
-  .info-card { background: white; border-radius: 20px; padding: 24px; border: 1px solid rgba(0,0,0,0.06); box-shadow: var(--card-shadow); }
-  .info-card h3 { margin: 0 0 16px 0; color: var(--brand-dark); font-size: 16px; border-left: 4px solid var(--brand-light); padding-left: 8px; }
-  
-  .kv-row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #f1f3f9; font-size: 14px; }
-  .kv-row:last-child { border-bottom: none; }
-  .kv-row span { color: #718096; font-weight: 500; }
-  .kv-row b { color: #2d3748; }
-
-  /* Premium Star Feedback Row */
-  .stars span { font-size: 2.2rem; cursor: pointer; color: #e2e8f0; transition: color 0.2s; }
-  .stars span.on { color: #f5c030; }
-  
-  @keyframes pulseGlow {
-    0% { box-shadow: 0 0 0 0px rgba(21, 101, 192, 0.4); }
-    100% { box-shadow: 0 0 0 12px rgba(21, 101, 192, 0); }
-  }
-</style>
-
-<div class="track-container">
-  <!-- Top Global Search Control -->
-  <div class="search-header-card">
-    <h2>🔍 Live Status Tracker</h2>
-    <form class="track-box" style="display: flex; gap: 10px; max-width: 550px; margin: 0 auto;" onsubmit="event.preventDefault(); go(tid.value)">
-      <input id="tid" autocomplete="off" placeholder="Enter unique ID index e.g. CIV-..." value="{{ cid or '' }}">
-      <button class="btn" type="submit">Track →</button>
-    </form>
-  </div>
-
-  <div id="out" style="margin-top:20px"></div>
+<div class="wrap track-wrap">
+  <form class="track-box" style="max-width:none" onsubmit="event.preventDefault(); go(tid.value)">
+    <input id="tid" placeholder="Enter complaint ID, e.g. CIV-2609-WTR-1234" value="{{ cid }}">
+    <button class="btn">🔎 Track</button>
+  </form>
+  <div id="out" style="margin-top:18px"></div>
 </div>
 {% endblock %}
-
 {% block scripts %}
 <script>
 const out = document.getElementById('out');
-const INIT_ID = {{ (cid or '') | tojson }};
 const FLOW = ['Submitted', 'Assigned', 'Under Review', 'Action Initiated', 'Resolved', 'Closed'];
 let current = null, timer = null;
 
@@ -116,159 +24,126 @@ async function load(id) {
   try {
     const j = await api('/api/track/' + id);
     current = j; render(j);
-  } catch (e) { out.innerHTML = '<div class="info-card" style="text-align:center; color:#c62828; font-weight:bold;">❌ Ticket index mismatch. Check reference.</div>'; }
+  } catch (e) { out.innerHTML = `<div class="card">❌ ${esc(e.message)}. Please check the ID.</div>`; }
 }
 
 function stepper(c, hist) {
   const reached = new Set(hist.map(h => h.status).filter(Boolean));
   reached.add('Submitted'); reached.add('Assigned');
-  if (c.status === 'Reopened') { reached.delete('Resolved'); reached.delete('Closed'); }
   if (c.status === 'Closed') FLOW.forEach(s => reached.add(s));
   if (c.status === 'Resolved') ['Under Review', 'Action Initiated', 'Resolved'].forEach(s => reached.add(s));
-  
-  const icons = ["📩", "🏢", "👁️‍🗨️", "⚙️", "✅", "🔒"];
-  
-  let htmlStr = '<div class="stepper-flex">';
-  FLOW.forEach((s, i) => {
+  const idx = FLOW.indexOf(c.status);
+  return `<div class="stepper">${FLOW.map((s, i) => {
     let cls = reached.has(s) ? 'done' : '';
     if (s === c.status && !['Resolved', 'Closed'].includes(s)) cls = 'now';
-    htmlStr += '<div class="step-node ' + cls + '"><div class="step-circle">' + (cls === 'done' ? '✓' : icons[i]) + '</div><div class="step-label">' + s + '</div></div>';
-  });
-  htmlStr += '</div>';
-  return htmlStr;
+    return `<div class="st ${cls}"><div class="c">${cls === 'done' ? '✓' : i + 1}</div>${s}</div>`;
+  }).join('')}
+  ${c.escalation_level ? `<div class="st bad"><div class="c">!</div>Escalated L${c.escalation_level}</div>` : ''}
+  ${c.status === 'Reopened' ? `<div class="st bad"><div class="c">↺</div>Reopened</div>` : ''}</div>`;
 }
 
 function ladder(c) {
   const steps = [
-    ['Reminders', c.reminders_sent + '/3', c.reminders_sent > 0],
-    ['Extension', c.extension_used ? 'Used' : 'None', !!c.extension_used],
-    ['L1 Office', c.escalation_level >= 1 ? 'Active' : '—', c.escalation_level >= 1],
-    ['L2 Check', c.escalation_level >= 2 ? 'Pending' : '—', c.escalation_level >= 2],
-    ['L3 CM Desk', c.escalation_level >= 3 ? 'Sent' : '—', c.escalation_level >= 3],
+    ['Reminders', `${c.reminders_sent}/3 sent`, c.reminders_sent > 0],
+    ['Extension', c.extension_used ? 'used' : 'not yet', !!c.extension_used],
+    ['L1 · Main Office', c.escalation_level >= 1 ? 'escalated' : '—', c.escalation_level >= 1],
+    ['L2 · Citizen check', c.escalation_level >= 2 ? (c.citizen_confirm || '') : '—', c.escalation_level >= 2],
+    ['L3 ·  internal higher-authority review', c.escalation_level >= 3 ? 'report prepared' : '—', c.escalation_level >= 3],
   ];
-  
-  let htmlStr = '<div style="display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin-top:10px;">';
-  steps.forEach(s => {
-    htmlStr += '<div style="border-radius:10px; padding:10px; font-size:12px; text-align:center; background:' + (s[2] ? '#ffebee' : '#f8fafc') + '; color:' + (s[2] ? '#c62828' : '#718096') + '; border: 1px solid ' + (s[2] ? '#ffcdd2' : '#e2e8f0') + ';"><b style="display:block; font-size:13px; color:#122c34; margin-bottom:2px;">' + s[0] + '</b>' + esc(s[1]) + '</div>';
-  });
-  htmlStr += '</div>';
-  return htmlStr;
+  return `<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px">${steps.map(s =>
+    `<div style="border-radius:10px;padding:9px;font-size:12px;text-align:center;background:${s[2] ? '#fdecee' : 'var(--bg)'};color:${s[2] ? 'var(--crit)' : 'var(--ink-3)'}">
+      <b style="display:block;font-size:12.5px">${s[0]}</b>${esc(s[1])}</div>`).join('')}</div>`;
 }
 
 function render(j) {
-  const c = j.complaint;
-  const h = j.history;
+  const c = j.complaint, h = j.history;
+
+  if(j.limited){out.textContent = `${c.id} · ${c.status} · ${c.department} — Login to view your full complaint.`; return;}
   const open = !['Resolved', 'Closed', 'Rejected'].includes(c.status) && c.escalation_level < 3;
   let extra = '';
-
+  if (c.owner && c.status === 'Rejected') {
+    extra += `<form class="card" method="post" action="/appeal/${encodeURIComponent(c.id)}"><input type="hidden" name="csrfmiddlewaretoken" value="{{csrf_token}}"><label>Appeal reason<textarea name="reason" required minlength="5" maxlength="1000"></textarea></label><button class="btn">Submit appeal</button></form>`;
+  }
+  if (ME && ['officer','admin'].includes(ME.role)) extra += `<p><a class="btn" href="/staff/progress/${encodeURIComponent(c.id)}">Progress / correction workspace</a></p>`;
+  if(c.latitude != null && c.longitude != null) extra += `<p><a href="https://www.google.com/maps?q=${encodeURIComponent(c.latitude+','+c.longitude)}" rel="noreferrer">Open exact location in Google Maps</a></p>`;
   if (c.owner && c.citizen_confirm === 'pending') {
-    extra += '<div class="info-card" style="border-left:6px solid #c62828; background:#fff5f5; margin-bottom:20px;"><h4 style="margin:0 0 6px 0; color:#c62828; font-size:16px;">⚠️ Level-2 Verification Loop</h4><p style="margin:0 0 14px 0; font-size:14px; color:#555;">Is your civic grievance still unresolved? Tap Yes to forward straight to CM Helpdesk.</p><div style="display:flex; gap:8px;"><button class="btn" style="background:#c62828; color:white; border-radius:8px; padding:10px 16px;" onclick="confirmC(true)">Yes, still NOT solved</button><button class="btn ghost" style="border-radius:8px; padding:10px 16px;" onclick="confirmC(false)">It is solved now</button></div></div>';
+    extra += `<div class="alert danger"><b>⚠️ Level-2 check: is your problem still unresolved?</b><br>If yes, CivicAI will send an accountability report to the  internal higher-authority review.
+      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn red sm" onclick="confirmC(true)">Yes, still NOT solved</button>
+      <button class="btn green sm" onclick="confirmC(false)">It is solved now</button></div></div>`;
   }
   if (c.owner && c.status === 'Resolved') {
-    extra += '<div class="info-card" style="margin-bottom:24px; border-left: 6px solid #2e7d32; background: #f4faf4;"><h3 style="color:#2e7d32; border:none; padding:0; font-size:1.2rem;">⭐ Feedback Verification Gateway</h3><p style="color:#4a5568; font-size:14px; margin: 4px 0 14px 0;">AI model parses feedback text logs natively. Poor resolution reports auto-trigger reopening loops.</p><div class="stars" id="stars" style="margin-bottom:12px;"><span data-v="1">★</span><span data-v="2">★</span><span data-v="3">★</span><span data-v="4">★</span><span data-v="5">★</span></div><textarea id="fb" rows="2" style="width:100%; border-radius:10px; border:2px solid #cbd5e0; padding:10px; box-sizing:border-box; outline:none;" placeholder="Tell us in any language (e.g., abhi bhi pani nahi aa raha)"></textarea><button class="btn" style="margin-top:12px; background:#2e7d32; color:white; padding:12px 24px; border-radius:10px; border:none; font-weight:bold; cursor:pointer;" onclick="sendFb()">Submit Verification</button></div>';
+    extra += `<div class="card" style="margin:14px 0;border-color:#b6e6cc"><h3>⭐ Was your problem really solved?</h3>
+      <p class="muted small">AI reads your feedback. If the work was not done properly, the complaint is <b>automatically reopened</b> with higher priority.</p>
+      <div class="stars" id="stars">${[1, 2, 3, 4, 5].map(i => `<span data-v="${i}">★</span>`).join('')}</div>
+      <textarea id="fb" rows="2" placeholder="Tell us in any language… e.g. 'abhi bhi pani nahi aa raha' or 'fixed, thank you'"></textarea>
+      <button class="btn" style="margin-top:10px" onclick="sendFb()">Submit feedback</button></div>`;
   }
-  if (c.repeat_flag) extra += '<div class="info-card" style="border-left:6px solid #ffe082; background:#fffde7; margin-bottom:16px;">🔁 <b>AI Duplicate Flag:</b> ' + esc(c.repeat_flag) + '</div>';
-  if (c.rating) extra += '<div class="info-card" style="background:#e3f2fd; color:#0d47a1; margin-bottom:16px;">Your feedback: ' + '★'.repeat(c.rating) + '☆'.repeat(5 - c.rating) + ' — “' + esc(c.feedback || '') + '”</div>';
+  if (c.repeat_flag) extra += `<div class="alert warn">🔁 <b>Repeat issue detected by AI:</b> ${esc(c.repeat_flag)}</div>`;
+  if (c.rating) extra += `<div class="alert info">Your feedback: ${'★'.repeat(c.rating)}${'☆'.repeat(5 - c.rating)} — “${esc(c.feedback || '')}”</div>`;
 
-  let auditHtml = '';
-  h.forEach(e => {
-    auditHtml += '<div style="padding: 10px 0; border-bottom: 1px dashed #e2e8f0;"><div style="font-size:11px; color:#a0aec0; font-weight:700;">' + e.time + ' · ' + esc(e.actor) + '</div><div style="font-size:14px; color:#2d3748; font-weight:600; margin-top:2px;">' + esc(e.action) + '</div>' + (e.note ? '<div style="font-size:12px; color:#718096; background:#f8fafc; padding:4px 8px; border-radius:4px; margin-top:4px;">' + esc(e.note) + '</div>' : '') + '</div>';
-  });
+  out.innerHTML = `
+  <div class="card">
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+      <h2 class="mono" style="margin:0;font-size:22px">${c.id}</h2>
+      <span class="badge ${sc(c.status)}">${c.status}</span><span class="badge p-${c.priority}">${c.priority}</span>
+      ${c.similar_count ? `<span class="badge s-Assigned">🔗 +${c.similar_count} similar</span>` : ''}
+      <div style="margin-left:auto;text-align:right">${open ? `<div class="small muted">Time left before next action</div><div class="countdown" id="cd"></div>` : ''}</div>
+    </div>
+    ${stepper(c, h)}<p><a href="/receipt/${encodeURIComponent(c.id)}.pdf">Download PDF receipt</a> · <a href="/evidence/${encodeURIComponent(c.id)}">Evidence photos</a></p>
+  </div>
+  ${extra}
+  <div class="grid2" style="margin-top:16px">
+    <div class="card">
+      <h3>📄 Details</h3>
+      <div class="kv">
+        <div>Problem</div><div>${esc(c.description)}</div>
+        <div>Location</div><div>📍 ${esc(c.location)}</div>
+        <div>Category</div><div>${esc(c.category)} → <b>${esc(c.subtype)}</b></div>
+        <div>Department</div><div>🏢 ${esc(c.department)}</div>
+        <div>Officer</div><div>${esc(c.officer)}</div>
+        ${c.contractor ? `<div>Contractor</div><div>${esc(c.contractor)}</div>` : ''}
+        <div>Registered</div><div>${c.created_at}</div>
+        <div>Deadline</div><div>${c.deadline}</div>
+        ${c.remarks ? `<div>Official remark</div><div>${esc(c.remarks)}</div>` : ''}
+      </div>
+      <h3 style="margin-top:18px">🚨 Escalation ladder</h3>${ladder(c)}
+      <h3 style="margin-top:18px">🧠 AI severity: ${c.severity}/100</h3>
+      ${c.severity_breakdown.map(b => `<div style="display:flex;justify-content:space-between;font-size:13px"><span>${b.factor}</span><b>${b.points}/${b.max}</b></div>
+        <div class="bar" style="background:var(--bg)"><i style="width:${100 * b.points / b.max}%"></i></div>`).join('')}
+    </div>
+    <div class="card">
+      <h3>🕒 Complete timeline (audit trail)</h3>
+      <div class="timeline">${h.map(e => `<div class="ev ${/AI/.test(e.actor) ? 'ai' : ''} ${/LEVEL|Escalat|REOPEN|missed/.test(e.action) ? 'esc' : ''}">
+        <div class="t">${e.time} · ${esc(e.actor)}</div><div class="a">${esc(e.action)}</div>${e.note ? `<div class="n">${esc(e.note)}</div>` : ''}</div>`).join('')}</div>
+    </div>
+  </div>`;
 
-  const mapLink = (c.lat != null && c.lng != null)
-    ? ' <a href="https://www.google.com/maps?q=' + c.lat + ',' + c.lng + '" target="_blank" rel="noopener" style="font-weight:700;">🗺️ map</a>' : '';
-  const locSrc = {gps: 'Live GPS', dropdown: 'Area from list', typed: 'Typed address'}[c.loc_source] || '';
-  const reportLink = (ME && ME.role !== 'citizen' && (c.escalation_level >= 1 || c.repeat_flag || c.reopen_count))
-    ? ' <a class="btn red sm" href="/report/' + c.id + '" target="_blank" style="margin-left:auto;">📑 Accountability Report</a>' : '';
-
-  let outContent = '<div class="stepper-panel"><div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:16px;">';
-  outContent += '<h2 style="font-family:monospace; margin:0; font-size:24px; color:var(--brand-dark);">🆔 ' + esc(c.id) + '</h2>';
-  outContent += '<span class="badge ' + sc(c.status) + '" style="font-weight:bold; padding:4px 10px; border-radius:20px;">' + esc(c.status) + '</span>';
-  outContent += '<span class="badge p-' + esc(c.priority) + '" style="font-weight:bold; padding:4px 10px; border-radius:20px;">' + esc(c.priority) + ' · ' + c.severity + '/100</span>';
-  outContent += reportLink + '</div>';
-
-  if (c.status === 'Rejected') {
-    outContent += '<div class="alert danger">❌ This complaint was rejected by the department.' + (c.remarks ? ' Remark: ' + esc(c.remarks) : '') + '</div>';
-  } else {
-    outContent += stepper(c, h);
-  }
-
-  if (open) {
-    outContent += '<div style="text-align:center; margin-top:22px;"><div class="small muted" style="font-weight:700; text-transform:uppercase; letter-spacing:.05em;">Time left to resolve</div>' +
-      '<div class="countdown" id="cd" style="color:var(--brand-dark);">--:--:--</div>' +
-      '<div class="small muted">Deadline: ' + esc(c.deadline) + '</div></div>';
-  } else if (c.escalation_level >= 3 && !['Resolved', 'Closed'].includes(c.status)) {
-    outContent += '<div class="alert danger" style="margin-top:18px;">🚨 This complaint has been forwarded to the CM Helpdesk with a full accountability report.</div>';
-  }
-  outContent += '<h4 style="margin:22px 0 0; color:var(--brand-dark);">Escalation ladder</h4>' + ladder(c) + '</div>';
-
-  const infoCard = '<div class="info-grid">' +
-    '<div class="info-card"><h3>📋 Complaint details</h3>' +
-      '<div class="kv-row"><span>Problem</span><b style="max-width:62%; text-align:right;">' + esc(c.description) + '</b></div>' +
-      '<div class="kv-row"><span>Location</span><b style="text-align:right;">📍 ' + esc(c.location || '—') + mapLink + (locSrc ? '<div class="small muted" style="font-weight:500;">' + locSrc + '</div>' : '') + '</b></div>' +
-      '<div class="kv-row"><span>AI category</span><b>' + esc(c.category) + ' → ' + esc(c.subtype) + '</b></div>' +
-      '<div class="kv-row"><span>Language</span><b>' + ({en: 'English', hi: 'Hindi', hinglish: 'Hinglish'}[c.language] || esc(c.language || '')) + '</b></div>' +
-      '<div class="kv-row"><span>Registered</span><b>' + esc(c.created_at) + '</b></div>' +
-    '</div>' +
-    '<div class="info-card"><h3>🏢 Responsibility</h3>' +
-      '<div class="kv-row"><span>Department</span><b>' + esc(c.department) + '</b></div>' +
-      '<div class="kv-row"><span>Officer</span><b>' + esc(c.officer) + '</b></div>' +
-      '<div class="kv-row"><span>Contractor</span><b>' + esc(c.contractor || 'Not assigned') + '</b></div>' +
-      '<div class="kv-row"><span>Latest remark</span><b style="max-width:62%; text-align:right;">' + esc(c.remarks || 'No remark yet') + '</b></div>' +
-      '<div class="kv-row"><span>Times reopened</span><b>' + (c.reopen_count || 0) + '</b></div>' +
-      (c.similar_count ? '<div class="kv-row"><span>Linked complaints</span><b style="text-align:right;">' + c.similar_ids.map(esc).join(', ') + '</b></div>' : '') +
-    '</div></div>';
-
-  const audit = '<div class="info-card" style="margin-top:24px;"><h3>🕒 Audit trail</h3>' + auditHtml + '</div>';
-
-  out.innerHTML = extra + outContent + infoCard + audit;
-
-  // --- stars (feedback)
   let rating = 0;
-  const stars = out.querySelectorAll('#stars span');
-  stars.forEach(sp => sp.onclick = () => {
-    rating = +sp.dataset.v;
-    stars.forEach(x => x.classList.toggle('on', +x.dataset.v <= rating));
+  document.querySelectorAll('#stars span').forEach(s => s.onclick = () => {
+    rating = +s.dataset.v; document.querySelectorAll('#stars span').forEach(x => x.classList.toggle('on', +x.dataset.v <= rating));
   });
-  window.getRating = () => rating;
+  window.sendFb = async () => {
+    if (!rating) { toast('Please select stars first'); return; }
+    try {
+      const r = await api('/api/feedback/' + c.id, {rating, text: document.getElementById('fb').value});
+      toast(r.genuinely_resolved ? '✅ Thank you! Complaint closed.' : '🔁 AI reopened your complaint: ' + r.reason);
+      load(c.id);
+    } catch (e) { toast(e.message); }
+  };
+  window.confirmC = async (v) => { await api('/api/confirm/' + c.id, {still_unresolved: v}); toast(v ? '🚨 Sent to  internal higher-authority review' : '✅ Marked resolved'); load(c.id); };
 
-  // --- live countdown (server ke clock ke hisaab se, Time Machine ke saath bhi sahi)
-  if (timer) { clearInterval(timer); timer = null; }
-  const cd = document.getElementById('cd');
-  if (cd) {
-    const offset = new Date(c.now.replace(' ', 'T')) - Date.now();
-    const deadline = new Date(c.deadline.replace(' ', 'T'));
+  clearInterval(timer);
+  if (open) {
+    const dl = new Date(c.deadline.replace(' ', 'T')), base = new Date(c.now.replace(' ', 'T')), start = Date.now();
     const tick = () => {
-      let ms = deadline - (Date.now() + offset);
-      const over = ms < 0; ms = Math.abs(ms);
-      const hh = String(Math.floor(ms / 36e5)).padStart(2, '0');
-      const mm = String(Math.floor(ms % 36e5 / 6e4)).padStart(2, '0');
-      const ss = String(Math.floor(ms % 6e4 / 1000)).padStart(2, '0');
-      cd.textContent = (over ? 'Overdue ' : '') + hh + ':' + mm + ':' + ss;
-      cd.style.color = over ? '#c62828' : 'var(--brand-dark)';
+      const ms = dl - base - (Date.now() - start), el = document.getElementById('cd'); if (!el) return;
+      if (ms <= 0) { el.textContent = 'OVERDUE'; el.style.color = 'var(--red)'; return; }
+      const H = Math.floor(ms / 36e5), M = Math.floor(ms % 36e5 / 6e4), S = Math.floor(ms % 6e4 / 1e3);
+      el.textContent = `${H}h ${String(M).padStart(2, '0')}m ${String(S).padStart(2, '0')}s`;
     };
     tick(); timer = setInterval(tick, 1000);
   }
 }
-
-async function sendFb() {
-  const r = window.getRating ? window.getRating() : 0;
-  if (!r) { toast('Please tap the stars to give a rating'); return; }
-  try {
-    const ev = await api('/api/feedback/' + current.complaint.id, {rating: r, text: (document.getElementById('fb') || {}).value || ''});
-    toast(ev.genuinely_resolved ? '✅ Thank you! Complaint closed.' : '↺ Complaint reopened with higher priority');
-    load(current.complaint.id);
-  } catch (e) { toast(e.message); }
-}
-
-async function confirmC(stillUnresolved) {
-  try {
-    await api('/api/confirm/' + current.complaint.id, {still_unresolved: !!stillUnresolved});
-    toast(stillUnresolved ? '🚨 Forwarded to the CM Helpdesk' : '✅ Marked as resolved');
-    load(current.complaint.id);
-  } catch (e) { toast(e.message); }
-}
-
-if (INIT_ID) load(INIT_ID);
+if ('{{ cid }}') load('{{ cid }}');
 </script>
 {% endblock %}

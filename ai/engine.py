@@ -84,9 +84,12 @@ LEXICON = {
 }
 
 
+def token_match(word, text):
+    return bool(re.search(r"(?<![\w\u0900-\u097f])" + re.escape(word) + r"(?![\w\u0900-\u097f])", text))
+
 def lexicon_scores(text):
     t = text.lower()
-    return {cat: sum(1 for k in keys if k in t) for cat, keys in LEXICON.items()}
+    return {cat: sum(1 for k in keys if token_match(k, t)) for cat, keys in LEXICON.items()}
 
 
 def hybrid_probs(ml_probs, classes, text, ml_weight=0.55):
@@ -163,7 +166,7 @@ class ComplaintClassifier:
                 contrib.append((inv[j], w))
         contrib.sort(key=lambda x: -x[1])
         t = text.lower()
-        lex_hits = [w for w in LEXICON.get(category, []) if w in t]
+        lex_hits = [w for w in LEXICON.get(category, []) if token_match(w, t)]
         out = []
         junk = (STOP - {"water", "light", "garbage", "road", "whole", "entire", "main", "big", "new", "old"}) | {"hai", "hain", "है", "हैं", "रहा", "रही", "रहे", "हो", "गया", "गई", "कि", "और", "भी", "का", "की", "के", "में", "से", "पर", "very", "please", "sir", "ho", "raha hai"}
         for w in lex_hits + [w for w, _ in contrib]:
@@ -236,7 +239,7 @@ SUBTYPES = {
 def detect_subtype(text: str, category: str) -> str:
     t = text.lower()
     for name, keys in SUBTYPES.get(category, []):
-        if any(k in t for k in keys):
+        if any(token_match(k, t) for k in keys):
             return name
     return "General"
 
@@ -409,7 +412,7 @@ SUBTYPE_BONUS = {"Dangerous Live Wire / Sparking": 6, "Open Manhole": 6, "Sewage
 
 def compute_severity(text, category, subtype, duration_hours, similar_count):
     t = text.lower()
-    found = [w for w in URGENT_WORDS if w in t]
+    found = [w for w in URGENT_WORDS if token_match(w, t)]
     f_keywords = min(30, sum(URGENT_WORDS[w] for w in found))
 
     s = sentiment_score(text)
@@ -468,7 +471,9 @@ class SimilarityEngine:
         if not cands:
             return []
         docs = [text] + [p["description"] for p in cands]
-        m = self.vec.fit_transform(docs)
+        from sklearn.base import clone
+        try: m = clone(self.vec).fit_transform(docs)
+        except ValueError: return []
         sims = cosine_similarity(m[0:1], m[1:])[0]
         out = []
         loc = (location or "").lower().strip()
@@ -490,7 +495,7 @@ NOT_FIXED = ["not fixed", "not solved", "not resolved", "still", "again", "same 
 def evaluate_feedback(rating: int, text: str):
     t = (text or "").lower()
     s = sentiment_score(text or "")
-    flags = [w for w in NOT_FIXED if w in t]
+    flags = [w for w in NOT_FIXED if token_match(w, t)]
     if flags or rating <= 2 or (s < -0.3 and rating <= 3):
         reason = "Citizen says the issue is not really solved" if flags else "Low satisfaction / negative feedback"
         return {"genuinely_resolved": False, "sentiment": s, "reason": reason, "signals": flags}

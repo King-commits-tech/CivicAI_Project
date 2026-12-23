@@ -4,7 +4,7 @@ It talks in the SAME language the citizen uses (English / Hindi / Hinglish), ask
 only when something is missing (location, duration, unclear category) and then shows an AI summary
 card for the citizen to confirm.
 
-The conversation "draft" is kept in the Flask session:
+The conversation "draft" is kept in the Django database-backed session:
   stage: idle -> need_category -> need_location -> need_duration -> confirm
 """
 
@@ -57,9 +57,9 @@ T = {
         "hinglish": "⚠️ Ye problem abhi 'solve' batayi gayi thi par wapas aa gayi. Main isko strict review ke liye flag karunga.",
     },
     "done": {
-        "en": "🎉 Complaint registered!<br>Your ID: <b class='cid'>{cid}</b><br>Sent to <b>{dept}</b>. Expected within <b>{h} hours</b>. You will get SMS / e-mail updates.",
-        "hi": "🎉 शिकायत दर्ज हो गई!<br>आपकी ID: <b class='cid'>{cid}</b><br><b>{dept}</b> को भेजी गई। <b>{h} घंटे</b> में समाधान अपेक्षित। SMS / ई-मेल से अपडेट मिलेंगे।",
-        "hinglish": "🎉 Complaint register ho gayi!<br>Aapki ID: <b class='cid'>{cid}</b><br><b>{dept}</b> ko bhej di. <b>{h} ghante</b> me solve hona chahiye. SMS / e-mail se update milenge.",
+        "en": "🎉 Complaint registered!<br>Your ID: <b class='cid'>{cid}</b><br>Sent to <b>{dept}</b>. Expected within <b>{h} hours</b>. Updates appear in the portal; email depends on configuration.",
+        "hi": "🎉 शिकायत दर्ज हो गई!<br>आपकी ID: <b class='cid'>{cid}</b><br><b>{dept}</b> को भेजी गई। <b>{h} घंटे</b> में समाधान अपेक्षित। अपडेट पोर्टल में मिलेंगे। ईमेल कॉन्फ़िगरेशन पर निर्भर है।",
+        "hinglish": "🎉 Complaint register ho gayi!<br>Aapki ID: <b class='cid'>{cid}</b><br><b>{dept}</b> ko bhej di. <b>{h} ghante</b> me solve hona chahiye. Portal me updates milenge; email configuration par depend karta hai.",
     },
     "cancel": {
         "en": "Okay, cancelled. Tell me a new problem any time 🙂",
@@ -94,6 +94,10 @@ def t(key, lang, **kw):
 
 
 def reply(messages, stage="idle", analysis=None, chips=None, card=None, done=None):
+    if analysis:
+        analysis=dict(analysis)
+        for k in ('similar_open','similar_resolved'):
+            analysis[k]=[dict(x,id='private') for x in analysis.get(k,[])]
     return {"messages": messages if isinstance(messages, list) else [messages], "stage": stage,
             "analysis": analysis, "chips": chips or [], "card": card, "done": done}
 
@@ -151,10 +155,10 @@ def handle(session, message):
         return reply(t("greet", "en"))
 
     # ---------- commands that work at any time
-    m = re.search(r"\b(civ-\d{4}-[a-z]{2,3}-\d{4})\b", low)
+    m = re.search(r"\b(civ-\d{4}-[a-z]{2,3}-[a-z0-9]{4,8})\b", low)
     if m:
         cid = m.group(1).upper()
-        c = db.query("SELECT * FROM complaints WHERE id=?", (cid,), one=True)
+        c = db.query("SELECT * FROM complaints WHERE id=? AND user_id=?", (cid,session.get("user_id")), one=True)
         if not c:
             return reply(t("not_found", lang, cid=cid))
         return reply(t("status", lang, cid=cid, status=c["status"], dept=c["department"], dl=c["deadline"][:16]),
@@ -197,8 +201,7 @@ def handle(session, message):
 
     # ---------- new complaint (idle or confirm stage -> treat as new / extra detail)
     if stage == "confirm":
-        draft["text"] = draft["text"] + ". " + msg
-        return save(_next_step(draft))
+        draft = {"stage": "idle"}
 
     draft = {"stage": "idle", "text": msg, "lang": lang, "location": None, "duration_hours": None}
     a = analyse(msg)

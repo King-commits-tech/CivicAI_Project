@@ -2,7 +2,7 @@
 Business logic:
   - analyse()            : run the full AI pipeline on a complaint text
   - create_complaint()   : unique ID, routing, deadline, duplicate/repeat detection, notifications
-  - run_escalation()     : reminders -> extension -> Level 1 -> Level 2 -> Level 3 (CM Helpdesk)
+  - run_escalation()     : reminders -> extension -> Level 1 -> Level 2 -> Level 3 ( internal higher-authority review)
   - update_status()      : officer actions
   - submit_feedback()    : AI checks if the citizen is really satisfied, otherwise REOPENS
   - analytics()          : dashboard numbers, department performance score, hotspot prediction
@@ -45,7 +45,7 @@ def open_or_recent(category, ref=None):
 def analyse(text, location=None, duration_hours=None, ref=None):
     lang = detect_language(text)
     pred = CLASSIFIER.predict(text)
-    cat = pred["category"]
+    cat = pred["category"] if CLASSIFIER.has_domain_words(text) or pred["confidence"] >= 65 else "Other / Review"
     sub = detect_subtype(text, cat)
     loc = location or extract_location(text)
     dur, dur_text = (duration_hours, None) if duration_hours is not None else extract_duration(text)
@@ -55,7 +55,8 @@ def analyse(text, location=None, duration_hours=None, ref=None):
     similar_resolved = [s for s in similar if s["status"] not in OPEN_STATUSES]
 
     sev = compute_severity(text, cat, sub, dur, len(similar_open))
-    dept = DEPARTMENTS[cat]
+    from operations.workflow import routing
+    department, officer, hours = routing(cat, sev["priority"], sev["deadline_hours"])
     return {
         "language": lang,
         "language_name": LANG_NAMES[lang],
@@ -68,11 +69,11 @@ def analyse(text, location=None, duration_hours=None, ref=None):
         "location": loc,
         "duration_hours": dur,
         "duration_text": dur_text,
-        "department": dept["name"],
-        "officer": dept["officer"],
+        "department": department,
+        "officer": officer,
         "severity": sev["score"],
         "priority": sev["priority"],
-        "deadline_hours": sev["deadline_hours"],
+        "deadline_hours": hours,
         "breakdown": sev["breakdown"],
         "similar_open": [{"id": s["id"], "similarity": s["similarity"], "status": s["status"]} for s in similar_open],
         "similar_resolved": [{"id": s["id"], "similarity": s["similarity"], "resolved_at": s["resolved_at"]} for s in similar_resolved],
@@ -81,11 +82,14 @@ def analyse(text, location=None, duration_hours=None, ref=None):
 
 # ================================================================ create
 def new_id(code):
+    import secrets
     n = db.now()
-    while True:
-        cid = f"CIV-{n:%y%m}-{code}-{random.randint(1000, 9999)}"
+    for _ in range(10):
+        suffix = "".join(secrets.choice("ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(8))
+        cid = f"CIV-{n:%y%m}-{code}-{suffix}"
         if not db.query("SELECT 1 FROM complaints WHERE id=?", (cid,), one=True):
             return cid
+    raise RuntimeError("Could not allocate complaint ID")
 
 
 def create_complaint(user, text, location, duration_hours, when=None, quiet=False):
@@ -194,7 +198,7 @@ def run_escalation():
                            (t, db.ts(new_dl), t, c["id"]))
                 db.log(c["id"], "Escalation Engine", "LEVEL 2: Asking citizen to confirm the issue is still unresolved", "Escalated", None, when=t)
                 db.notify("citizen", c["id"], "Please confirm",
-                          f"Is your issue {c['id']} still unresolved? Open tracking page and answer - if yes, it goes to the CM Helpdesk.",
+                          f"Is your issue {c['id']} still unresolved? Open tracking page and answer - if yes, it goes to the  internal higher-authority review.",
                           user_id=c["user_id"], when=t)
                 c.update(escalation_level=2, citizen_confirm="pending", window_start=t, deadline=db.ts(new_dl))
             else:  # lvl == 2 and citizen did not answer in time
@@ -207,10 +211,10 @@ def run_escalation():
 def escalate_to_cm(c, t, why):
     db.execute("UPDATE complaints SET escalation_level=3, status='Escalated', updated_at=?, "
                "citizen_confirm=CASE WHEN citizen_confirm='pending' THEN 'no reply' ELSE citizen_confirm END WHERE id=?", (t, c["id"]))
-    db.log(c["id"], "Escalation Engine", "LEVEL 3: Accountability report sent to CM Helpdesk", "Escalated", why, when=t)
-    db.notify("admin", c["id"], "CM Helpdesk escalation", f"{c['id']}: accountability report generated for {c['department']}.", when=t)
-    db.notify("citizen", c["id"], "Sent to CM Helpdesk",
-              f"Your complaint {c['id']} has been forwarded to the Chief Minister Helpdesk with a full accountability report.",
+    db.log(c["id"], "Escalation Engine", "LEVEL 3: Accountability report prepared to  internal higher-authority review", "Escalated", why, when=t)
+    db.notify("admin", c["id"], " internal higher-authority review escalation", f"{c['id']}: accountability report generated for {c['department']}.", when=t)
+    db.notify("citizen", c["id"], "Sent to  internal higher-authority review",
+              f"Your complaint {c['id']} has an internal accountability report prepared; no government portal was contacted.",
               user_id=c["user_id"], when=t)
 
 
@@ -311,8 +315,8 @@ def dept_performance():
 def hotspots():
     """Predictive governance: same problem repeating at same place -> warn before it becomes critical."""
     cutoff = db.ts(db.now() - timedelta(days=14))
-    rows = db.query("SELECT location, category, COUNT(*) n, MAX(severity) s FROM complaints WHERE created_at >= ? AND location IS NOT NULL "
-                    "GROUP BY lower(location), category HAVING n >= 3 ORDER BY n DESC", (cutoff,))
+    rows = db.query("SELECT lower(location) AS location, category, COUNT(*) n, MAX(severity) s FROM complaints WHERE created_at >= ? AND location IS NOT NULL "
+                    "GROUP BY lower(location), category HAVING COUNT(*) >= 3 ORDER BY n DESC", (cutoff,))
     tips = {"Water Supply": "possible pipeline failure - schedule inspection of the main line",
             "Electricity": "transformer/feeder may be overloaded - preventive maintenance advised",
             "Roads & Infrastructure": "road quality issue - audit the contractor's work",
@@ -321,7 +325,7 @@ def hotspots():
             "Public Safety": "increase patrolling in this area",
             "Health & Hygiene": "possible outbreak - send health team and fogging"}
     return [{"location": r["location"], "category": r["category"], "count": r["n"], "max_severity": r["s"],
-             "prediction": tips[r["category"]]} for r in rows]
+             "prediction": tips.get(r["category"], "Review repeated complaints")} for r in rows]
 
 
 def analytics():
@@ -361,3 +365,23 @@ def analytics():
         "clock": db.now_s(),
         "offset_hours": db.get_offset_hours(),
     }
+
+# Serialize workflow writes against the scheduler, including across workers.
+from functools import wraps as _wraps
+from django.db import transaction as _transaction, connection as _connection
+
+def _serialized(fn):
+    @_wraps(fn)
+    def call(*args, **kwargs):
+        with _transaction.atomic():
+            if _connection.vendor == 'postgresql':
+                with _connection.cursor() as cursor:
+                    cursor.execute('SELECT pg_advisory_xact_lock(614031)')
+            return fn(*args, **kwargs)
+    return call
+
+create_complaint = _serialized(create_complaint)
+run_escalation = _serialized(run_escalation)
+update_status = _serialized(update_status)
+submit_feedback = _serialized(submit_feedback)
+citizen_confirm = _serialized(citizen_confirm)

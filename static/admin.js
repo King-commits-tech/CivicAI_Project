@@ -11,7 +11,7 @@ document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
 });
 
 // ---------------------------------------------------- data
-async function loadAll() { await Promise.all([loadList(), loadAnalytics()]); }
+async function loadAll() { await Promise.all([loadList(), ...(IS_ADMIN ? [loadAnalytics()] : [])]); }
 
 async function loadAnalytics() {
   const a = DATA = await api('/api/admin/analytics');
@@ -22,17 +22,19 @@ async function loadAnalytics() {
     ['Escalated', mine.escalated, 'var(--crit)'], ['Score', mine.score == null ? '—' : mine.score + ' ' + mine.grade]
   ] : [
     ['Total', a.total], ['Open', a.open], ['Resolved', a.resolved, 'var(--green)'], ['Escalated', a.escalated, 'var(--crit)'],
-    ['CM Helpdesk', a.cm_level, 'var(--crit)'], ['Satisfaction', a.satisfaction + '%']
+    [' internal higher-authority review', a.cm_level, 'var(--crit)'], ['Satisfaction', a.satisfaction + '%']
   ];
   document.getElementById('kpis').innerHTML = k.map(x => `<div class="kpi"><div class="n" style="color:${x[2] || 'inherit'}">${x[1]}</div><div class="l">${x[0]}</div></div>`).join('');
   drawCharts(a); drawDepts(a); drawHot(a); drawModel(a);
 }
 
+let listPage=1;
 async function loadList() {
-  const p = new URLSearchParams({status: fStatus.value, q: fQ.value});
+  const p = new URLSearchParams({status: fStatus.value, q: fQ.value, page:listPage});
   const fc = document.getElementById('fCat'); if (fc && fc.value) p.set('category', fc.value);
   const j = await api('/api/admin/complaints?' + p);
   NOW = new Date(j.now.replace(' ', 'T'));
+  document.getElementById("page-number").textContent="Page "+j.page;document.getElementById("previous-page").disabled=listPage===1;document.getElementById("next-page").disabled=!j.has_next;
   const tbl = document.getElementById('tbl');
   if (!j.items.length) { tbl.innerHTML = '<tr><td style="padding:30px;text-align:center" class="muted">No complaints for this filter 🎉</td></tr>'; return; }
   tbl.innerHTML = `<tr><th>ID</th><th>Problem</th>${IS_ADMIN ? '<th>Department</th>' : ''}<th>Priority</th><th>Status</th><th>Escalation</th><th>Deadline</th></tr>` +
@@ -73,7 +75,7 @@ async function openC(id) {
       <div>Registered</div><div>${c.created_at}</div>
       <div>Deadline</div><div>${c.deadline}</div>
       <div>Escalation</div><div>Level ${c.escalation_level} · reminders ${c.reminders_sent}/3 · extension ${c.extension_used ? 'used' : 'no'}</div>
-      ${c.similar_count ? `<div>Linked</div><div>${c.similar_ids.join(', ')}</div>` : ''}
+      ${c.similar_count ? `<div>Linked</div><div>${esc(c.similar_ids.join(', '))}</div>` : ''}
       ${c.rating ? `<div>Citizen rating</div><div>${'★'.repeat(c.rating)} “${esc(c.feedback)}”</div>` : ''}
     </div>
     ${canEdit ? `<div class="card" style="background:var(--bg)"><h3>✍️ Update action</h3>
@@ -90,7 +92,7 @@ function closeDrawer() { document.getElementById('drawer').classList.remove('ope
 async function saveC(id) {
   try {
     await api('/api/admin/update/' + id, {status: uStatus.value, remarks: uRem.value, contractor: uCon.value});
-    toast('✅ Updated — citizen notified by App / SMS / E-mail'); closeDrawer(); loadAll();
+    toast('✅ Updated — citizen update recorded; email queued'); closeDrawer(); loadAll();
   } catch (e) { toast(e.message); }
 }
 
@@ -175,11 +177,12 @@ function drawModel(a) {
       <ol class="small" style="padding-left:18px;margin:0">
         <li>Reminders at 50%, 75% and 90% of the deadline</li><li>Deadline missed → one final extension (+50%)</li>
         <li>Still unresolved → <b>Level 1</b>: Main Administrative Office</li><li><b>Level 2</b>: citizen asked to confirm</li>
-        <li><b>Level 3</b>: accountability report to CM Helpdesk</li><li>Negative feedback after "resolved" → AI reopens with higher priority</li></ol></div>`;
+        <li><b>Level 3</b>: accountability report to  internal higher-authority review</li><li>Negative feedback after "resolved" → AI reopens with higher priority</li></ol></div>`;
 }
 
 // ---------------------------------------------------- wiring
-['fStatus', 'fCat'].forEach(id => { const el = document.getElementById(id); if (el) el.onchange = loadList; });
-let qt; document.getElementById('fQ').oninput = () => { clearTimeout(qt); qt = setTimeout(loadList, 300); };
+['fStatus', 'fCat'].forEach(id => { const el = document.getElementById(id); if (el) el.onchange = ()=>{listPage=1;loadList();}; });
+let qt; document.getElementById('fQ').oninput = () => { clearTimeout(qt); listPage=1;qt = setTimeout(loadList, 300); };
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });
+document.getElementById("previous-page").onclick=()=>{if(listPage>1){listPage--;loadList();}};document.getElementById("next-page").onclick=()=>{listPage++;loadList();};
 loadAll(); setInterval(loadAll, 20000);

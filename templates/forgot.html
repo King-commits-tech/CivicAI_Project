@@ -1,16 +1,1 @@
-{% extends "base.html" %}
-{% block title %}Reset password{% endblock %}
-{% block body %}
-<div class="wrap"><div class="auth card">
-  <h2>Reset password</h2>
-  <p class="muted">Enter your registered e-mail and mobile number to set a new password.</p>
-  {% include "_flash.html" %}
-  <form method="post">
-    <label>E-mail</label><input name="email" type="email" required>
-    <label>Registered mobile</label><input name="mobile" required maxlength="10">
-    <label>New password</label><input name="password" type="password" required minlength="6">
-    <button class="btn" style="width:100%;margin-top:16px">Change password</button>
-  </form>
-  <p class="small" style="margin-top:12px"><a href="/login">Back to login</a></p>
-</div></div>
-{% endblock %}
+{% extends 'base.html' %}{% block body %}<main class="wrap"><div class="auth card"><h1>Reset password / पासवर्ड बदलें</h1><p role="status">{{notice or ''}}</p><form method="post"><input type="hidden" name="csrfmiddlewaretoken" value="{{csrf_token}}"><input type="hidden" name="action" value="send"><label>Email</label><input type="email" name="email" required><button class="btn">Send code</button></form><form method="post"><input type="hidden" name="csrfmiddlewaretoken" value="{{csrf_token}}"><input type="hidden" name="action" value="verify"><label>Verification code</label><input name="code" pattern="[0-9]{6}" inputmode="numeric" autocomplete="one-time-code" required><label>New password (12+ characters)</label><input name="password" type="password" minlength="12" maxlength="128" required><button class="btn">Change password</button></form></div></main>{% endblock %}

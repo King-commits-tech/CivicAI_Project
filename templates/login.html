@@ -5,17 +5,17 @@
   <h2>Welcome back 👋</h2>
   <p class="muted">Citizens, officers and admins all login here.</p>
   {% include "_flash.html" %}
-  <form method="post">
+  <form method="post"><input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
     <label>E-mail</label><input name="email" id="email" type="email" required autofocus>
     <label>Password</label><input name="password" id="pw" type="password" required>
     <button class="btn" style="width:100%;margin-top:16px">Login</button>
   </form>
   <p class="small" style="display:flex;justify-content:space-between;margin-top:12px">
     <a href="/register">New citizen? Create account</a><a href="/forgot">Forgot password?</a></p>
-  <div class="demo-accounts">
+  {% if demo_mode %}<div class="demo-accounts">
     <b>Demo accounts</b> (click to fill):<br>
     👤 Citizen: <code data-e="citizen@demo.com" data-p="demo123">citizen@demo.com</code> / demo123<br>
-    🛡️ Admin (Main Office / CM Helpdesk): <code data-e="admin@civicai.gov" data-p="admin123">admin@civicai.gov</code> / admin123<br>
+    🛡️ Admin (Main Office /  internal higher-authority review): <code data-e="admin@civicai.gov" data-p="admin123">admin@civicai.gov</code> / admin123<br>
     🏢 Officers: <code data-e="water@civicai.gov" data-p="officer123">water@</code>
     <code data-e="electricity@civicai.gov" data-p="officer123">electricity@</code>
     <code data-e="roads@civicai.gov" data-p="officer123">roads@</code>
@@ -24,7 +24,7 @@
     <code data-e="safety@civicai.gov" data-p="officer123">safety@</code>
     <code data-e="health@civicai.gov" data-p="officer123">health@</code> civicai.gov / officer123
   </div>
-</div></div>
+{% endif %}</div></div>
 {% endblock %}
 {% block scripts %}<script>
 document.querySelectorAll('.demo-accounts code').forEach(c => c.onclick = () => { email.value = c.dataset.e; pw.value = c.dataset.p; });
